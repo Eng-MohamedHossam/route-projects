@@ -41,6 +41,15 @@ function FormField({
   );
 }
 
+const today = new Date();
+const maxBirthDate = new Date(
+  today.getFullYear() - 16,
+  today.getMonth(),
+  today.getDate(),
+)
+  .toISOString()
+  .split("T")[0];
+
 export default function Signup() {
   const {
     register,
@@ -83,11 +92,25 @@ export default function Signup() {
       setIsSuccess(false);
 
       if (axios.isAxiosError(error)) {
-        console.log("API error response:", error.response?.data);
-        setMessage(error.response?.data?.message || "Signup failed.");
-      } else {
-        console.error(error);
-        setMessage("Something went wrong.");
+        const backendMessage = String(
+          error.response?.data?.message ||
+            error.response?.data?.errors?.password?.[0] ||
+            "",
+        );
+
+        if (
+          backendMessage.toLowerCase().includes("password") &&
+          (backendMessage.includes("pattern") ||
+            backendMessage.includes("match"))
+        ) {
+          setMessage(
+            "Password must include an uppercase letter, a lowercase letter, a number, and a special character.",
+          );
+        } else {
+          setMessage(
+            "Signup failed. Please check your information and try again.",
+          );
+        }
       }
     }
   }
@@ -161,10 +184,6 @@ export default function Signup() {
               autoComplete="name"
               placeholder="Mohamed Hossam"
             />
-
-            {errors.name && (
-              <p className="mt-1 text-xs text-red-400">{errors.name.message}</p>
-            )}
           </FormField>
 
           <FormField label="User name" icon={<IconUser />}>
@@ -176,11 +195,6 @@ export default function Signup() {
               autoComplete="username"
               placeholder="M-Hossam"
             />
-            {errors.username && (
-              <p className="mt-1 text-xs text-red-400">
-                {errors.username.message}
-              </p>
-            )}
           </FormField>
 
           <FormField label="Email address" icon={<IconMail />}>
@@ -197,11 +211,6 @@ export default function Signup() {
               className="pointer-events-none absolute right-3.25 size-4 text-[#cebdff]"
               aria-hidden="true"
             />
-            {errors.email && (
-              <p className="mt-1 text-xs text-red-400">
-                {errors.email.message}
-              </p>
-            )}
           </FormField>
 
           <FormField label="Gender" icon={<IconGenderAndrogyne />}>
@@ -226,26 +235,28 @@ export default function Signup() {
               className="pointer-events-none absolute right-3.25 size-4 b text-[#948e9d]"
               aria-hidden="true"
             />
-            {errors.gender && (
-              <p className="mt-1 text-xs text-red-400">
-                {errors.gender.message}
-              </p>
-            )}
           </FormField>
 
           <FormField label="Date of Birth" icon={<IconUser />}>
             <input
               {...register("dateOfBirth", {
                 required: "Date of birth is required",
+                validate: (value) => {
+                  if (value > new Date().toISOString().split("T")[0]) {
+                    return "Date of birth cannot be in the future.";
+                  }
+
+                  if (value > maxBirthDate) {
+                    return "You must be at least 16 years old.";
+                  }
+
+                  return true;
+                },
               })}
               className="h-full w-full min-w-0 border-0 bg-transparent px-2 text-sm text-[#e0e2f0] outline-none"
               type="date"
+              max={maxBirthDate}
             />
-            {errors.dateOfBirth && (
-              <p className="mt-1 text-xs text-red-400">
-                {errors.dateOfBirth.message}
-              </p>
-            )}
           </FormField>
 
           <FormField label="Password" icon={<IconLock />}>
@@ -254,7 +265,13 @@ export default function Signup() {
                 required: "Password is required",
                 minLength: {
                   value: 8,
-                  message: "Password must be at least 8 characters",
+                  message: "Password must be at least 8 characters.",
+                },
+                pattern: {
+                  value:
+                    /^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[#?!@$%^&*-]).{8,}$/,
+                  message:
+                    "Password must include an uppercase letter, a lowercase letter, a number, and a special character (#?!@$%^&*-).",
                 },
               })}
               className="h-full w-full min-w-0 border-0 bg-transparent pr-10 text-sm tracking-[-0.08px] text-[#e0e2f0] outline-none placeholder:text-[#e0e2f0] placeholder:opacity-100 max-[600px]:text-[15px]"
@@ -262,11 +279,6 @@ export default function Signup() {
               autoComplete="new-password"
               placeholder="Create a password"
             />
-            {errors.password && (
-              <p className="mt-1 text-xs text-red-400">
-                {errors.password.message}
-              </p>
-            )}
 
             <button
               className="absolute right-2.5 grid size-7 place-items-center rounded-lg border-0 bg-transparent text-[#948e9d] hover:bg-white/4 hover:text-[#cebdff] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#cebdff] [&>svg]:size-4 [&>svg]:stroke-[1.8]"
@@ -289,11 +301,6 @@ export default function Signup() {
               autoComplete="new-password"
               placeholder="Confirm your password"
             />
-            {errors.confirmPassword && (
-              <p className="mt-1 text-xs text-red-400">
-                {errors.confirmPassword.message}
-              </p>
-            )}
 
             <button
               className="absolute right-2.5 grid size-7 place-items-center rounded-lg border-0 bg-transparent text-[#948e9d] hover:bg-white/4 hover:text-[#cebdff] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[#cebdff] [&>svg]:size-4 [&>svg]:stroke-[1.8]"
@@ -305,6 +312,7 @@ export default function Signup() {
             >
               {showConfirmation ? <IconEyeOff /> : <IconEye />}
             </button>
+
             {confirmPassword && (
               <span
                 className={`absolute left-0 top-[calc(100%+8px)] flex items-center gap-1.25 whitespace-nowrap text-[11px] font-medium leading-3.5 tracking-[0.22px] ${passwordsMatch ? "text-[#cebdff]" : "text-rose-300"}`}
@@ -337,6 +345,22 @@ export default function Signup() {
             {isSubmitting ? "Creating Account..." : "Create Account"}
             {!isSubmitting && <IconArrowRight className="size-4 stroke-2" />}
           </button>
+          {Object.keys(errors).length > 0 && (
+            <div className="rounded-xl border border-red-400/20 bg-red-400/5 p-3">
+              <p className="mb-2 text-xs font-semibold text-red-400">
+                Please fix the following errors:
+              </p>
+
+              <ul className="space-y-1">
+                {Object.entries(errors).map(([field, error]) => (
+                  <li key={field} className="text-xs text-red-300">
+                    • {error?.message as string}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {message && (
             <p
               className={`-mt-1 mb-0 text-xs leading-4.5 ${
