@@ -1,0 +1,71 @@
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
+
+import { ProductImage } from "@/components/shared/product-image";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+import type { Category } from "@/types/api";
+
+interface CategoryCardProps {
+  category: Category;
+  count?: number;
+  className?: string;
+}
+
+export function CategoryCard({ category, count, className }: CategoryCardProps) {
+  return (
+    <Link
+      href={`/categories/${category._id}`}
+      prefetch={false}
+      className={cn(
+        "group flex flex-col overflow-hidden rounded-3xl border border-border/80 bg-card shadow-[0_18px_40px_-34px_rgb(18_33_27/0.5)] transition duration-300 hover:-translate-y-1 hover:border-terracotta/30 hover:shadow-[0_24px_50px_-30px_rgb(18_33_27/0.4)]",
+        className,
+      )}
+    >
+      <ProductImage
+        src={category.image}
+        alt={category.name}
+        sizes="(min-width: 640px) 30vw, 100vw"
+        fit="cover"
+        className="aspect-[4/3] w-full"
+        imageClassName="group-hover:scale-[1.05]"
+      />
+      <div className="flex items-center justify-between gap-3 px-4 pb-4 pt-1">
+        <div className="min-w-0">
+          <h3 className="line-clamp-2 font-heading text-base font-semibold text-forest sm:text-lg">
+            {category.name}
+          </h3>
+          {typeof count === "number" ? (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {count} {count === 1 ? "product" : "products"}
+            </p>
+          ) : null}
+        </div>
+        <span className="grid size-8 shrink-0 place-items-center rounded-full border border-border bg-background text-forest transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
+          <ArrowUpRight aria-hidden className="size-4" />
+        </span>
+      </div>
+    </Link>
+  );
+}
+
+export function CategoryCardSkeleton({ className }: { className?: string }) {
+  return (
+    <div
+      className={cn(
+        "overflow-hidden rounded-3xl border border-border/80 bg-card",
+        className,
+      )}
+      aria-hidden
+    >
+      <Skeleton className="aspect-[4/3] w-full rounded-none" />
+      <div className="flex items-center justify-between gap-3 px-4 pb-4 pt-2">
+        <div className="w-full">
+          <Skeleton className="h-4 w-2/3 rounded-full" />
+          <Skeleton className="mt-2 h-2.5 w-16 rounded-full" />
+        </div>
+        <Skeleton className="size-8 shrink-0 rounded-full" />
+      </div>
+    </div>
+  );
+}
