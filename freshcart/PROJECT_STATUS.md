@@ -642,6 +642,19 @@ same-origin BFF routes, and `applyApiError` in
 `src/lib/forms/apply-api-error.ts` maps `fieldErrors` onto React Hook Form fields.
 Unexpected/network failures fall back to a safe form-level message.
 
+### Validation contract
+
+- Registration requires a name (2–60 characters), a valid email, exactly 11
+  ASCII digits for the phone (no `+`, spaces, hyphens, or other separators), and
+  a password of 8–72 characters containing an uppercase letter, a lowercase
+  letter, a number, and a non-whitespace special character. The shared Zod schema
+  runs on the BFF, so the HTML form cannot bypass these rules.
+- The same password rules apply to reset and change-password. Login keeps its
+  minimal `min(1)` rule so accounts created before the complexity rule can still
+  sign in.
+- The profile, address-book, and checkout phone fields keep the permissive
+  international/formatting rule so previously saved numbers remain editable.
+
 ### Session-aware navigation
 
 - `SiteHeader` is now an async Server Component. It reads the verified session
@@ -1003,6 +1016,7 @@ signed-in page smoke checks. No committed configuration change remains.
 | `GET /api/orders` | Session user id → upstream user orders; ownership-filtered; newest first; `no-store` |
 | `POST /api/checkout/cash` | Same-origin + validated address + stock preflight + process-local lock; `201 { order }` |
 | `POST /api/checkout/session` | Same-origin + validated address + stock preflight + lock; returns `{ url, marker }` where `marker` is the signed v2 envelope |
+| `POST /api/checkout/marker` | Same-origin + session; verifies a client-supplied marker against the verified session user; returns only `{ status }` (`none`, `valid`, `invalid`, `unavailable`); `no-store` |
 | `POST /api/orders/confirmation` | Builds the session-scoped recent-paid candidate set first, then verifies the marker; returns only state plus the user's own orders |
 
 Security properties:
@@ -1075,10 +1089,24 @@ Security properties:
   attempts with `startedAt`, clock source, fingerprint, item count, subtotal,
   server `issuedAt`, plus envelope metadata and signature) in `sessionStorage`;
   no session URL or token. Legacy v1 entries are removed.
+- Because `sessionStorage` is shared by every account that uses the same tab,
+  the browser never decides marker ownership. `POST /api/checkout/marker`
+  verifies the envelope against the authenticated session user, and the
+  previous-attempt warning, cart notice, and orders panel only use a marker the
+  server reported `valid`. A marker that fails verification (another account,
+  tampered, stale) is hidden for the current account but **not deleted**, so the
+  rightful owner can recover an unresolved attempt after switching back. If
+  ownership cannot be checked (`unavailable`, network error), the warning is
+  kept as a fail-safe; the server still rejects the marker during session
+  creation and confirmation.
+- The verification hook revalidates whenever the server-rendered session
+  fingerprint changes (login, logout, account switch, session replacement) and
+  on focus/visibility changes, without exposing the token or user id to client
+  JavaScript.
 - Client polling stops after the actual elapsed polling cap, measured with
   `performance.now()`, not a marker timestamp.
-- A previous card attempt forces an explicit “I have checked my orders” step
-  before another session can be created.
+- A previous card attempt owned by the current session forces an explicit “I
+  have checked my orders” step before another session can be created.
 - Checkout session and COD creation are never retried automatically.
 - Timeout, network error, `5xx`, or unreadable success bodies map to
   `session_outcome_unknown` / `order_outcome_unknown`; the UI says creation or
@@ -1112,12 +1140,14 @@ Security properties:
 | `node tests/run.mjs` | ✅ All suites passed, including the unit, live-upstream, synthetic-confirmation, missing-secret, and deadline suites |
 | Build fingerprint | ✅ `.next/test-build-stamp.json` covers root config/entry files, `src/**`, `public/**`, env files, and build-time `NEXT_PUBLIC_*`/`NODE_ENV`; a missing/stale stamp rebuilds, and `--build` forces it |
 | `tests/checkout-unit.test.mjs` | ✅ Fingerprints, v2 envelope append/trimming (max five), all correlation states, clock skew/fallback, HMAC signing/verification, wrong-user/tampered/rolled-back/forged markers, missing production secret, future/stale timestamps, missing order id, malformed/future order times, `multiple_paid_orders` precedence over unreadable timestamps, `marker_required`/`order_before_attempt`, 30-minute boundary, Stripe URL and return-URL validation |
-| `tests/checkout-confirmation-ui.test.mjs` | ✅ Confirmation panel view-state precedence, failed-check error mode, explicit retry wiring, and dismissal preserving the marker (no `clearCheckoutMarker` in the orders view) |
+| `tests/checkout-confirmation-ui.test.mjs` | ✅ Confirmation panel view-state precedence, failed-check error mode, explicit retry wiring, dismissal preserving the marker (no `clearCheckoutMarker` in the orders view), the pure re-entry warning/block helper (including a hidden wrong-user marker not blocking a new checkout), and source contracts that the three views use the ownership hook |
+| `tests/auth-validation.test.mjs` | ✅ Pure registration phone (exactly 11 digits; rejects 10/12 digits, `+`, spaces, hyphens, letters, surrounding spaces, and Arabic-Indic digits), password classes (upper/lower/digit/special with whitespace excluded), 8/72 boundaries, reset/change parity, and login compatibility with older passwords |
+| `tests/checkout-marker-owner.mjs` | ✅ Route-level ownership: owner → `valid`; another account → `invalid` while the owner still recovers it; a legitimate new checkout discards the wrong-user marker; no marker → `none`; tampered/malformed → invalid/400; auth, origin, and method guards; the signature is never echoed |
 | `tests/checkout-lock.test.mjs` | ✅ Shared per-user key (COD/card contention), concurrency rejection, token isolation, TTL replacement, stale-token release safety, ambiguous-outcome retention, deadline shorter than TTL, deadline override clamping |
 | `tests/checkout-failures.test.mjs` | ✅ Known vs unknown classification for both flows; post-mutation lock-retention decisions |
 | `tests/checkout-orders.mjs` | ✅ Guest redirects, auth gates, CSRF, validation, addresses, v2 session envelope/append, server-evaluated confirmation, tampered/future/forged/wrong-user marker rejection, no order/cart change, sequential + concurrent duplicate protection, COD/card shared-lock contention, COD totals/cart clearing, newest-first ownership-filtered history, no token/URL/internal leakage |
 | `tests/checkout-confirmation.mjs` | ✅ Route-level synthetic cases: no marker + 2 paid → `ambiguous`; rolled-back marker + 2 paid → `ambiguous`; invalid signature + 2 paid → `ambiguous`; no marker + 1 paid → `marker_required`; no marker + 0 paid → `no_marker`; ownership filtering; valid marker + 1 matching paid order → `confirmed` with the serialized matched order; length-based and chunked oversized bodies → `413` before any order lookup |
-| `tests/checkout-missing-secret.mjs` | ✅ Missing secret + 2 paid → `ambiguous` (guard first); forged marker + 2 paid → `ambiguous`; no paid → `verification_unavailable` |
+| `tests/checkout-missing-secret.mjs` | ✅ Missing secret + 2 paid → `ambiguous` (guard first); forged marker + 2 paid → `ambiguous`; no paid → `verification_unavailable`; marker ownership → `unavailable` (never `valid`) |
 | `tests/checkout-deadline.mjs` | ✅ Post-mutation session/cash timeouts retain the lock; pre-mutation timeout releases it; no Stripe URL leakage |
 | Browser, 375 px / 1440 px | ✅ Guest redirects, checkout form, COD success, Stripe redirect/cancel, order history, duplicate-submit feedback, no horizontal overflow, no console errors (details below) |
 
@@ -1215,8 +1245,10 @@ explicitly acknowledged; no token, Stripe session URL, or `success_url` /
 - Step 4: profile management at `/account` using `PUT /users/updateMe/` with
   name, email, and phone validation on both the client and the BFF.
 - Step 5: password change at `/account` using `PUT /users/changeMyPassword`,
-  with 8–72 character validation, confirmation matching, and a replacement
-  session token.
+  with 8–72 character validation, uppercase/lowercase/number/special-character
+  requirements (whitespace excluded from "special"), confirmation matching, and a
+  replacement session token. Login stays minimal so pre-existing passwords still
+  work.
 - Address book (Steps 6–7) and Phase 8 remain out of scope for this pass.
 
 ### Routes and behaviour

@@ -69,9 +69,9 @@ assert.equal(
   "the refresh action refetches orders",
 );
 assert.equal(
-  ordersView.includes("if (paymentStatus.marker) requests.push(refetchConfirmation())"),
+  ordersView.includes("if (verifiedMarker) requests.push(refetchConfirmation())"),
   true,
-  "the refresh action refetches confirmation only when a marker exists",
+  "the refresh action refetches confirmation only when a verified marker exists",
 );
 assert.equal(
   ordersView.includes("Refresh orders"),

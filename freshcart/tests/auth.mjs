@@ -156,8 +156,8 @@ console.log("\nB. Registration validation");
       name: "FreshCart Test User",
       email: `freshcart.mismatch.${Date.now()}@example.com`,
       phone: "01012345678",
-      password: "Password123",
-      rePassword: "Different123",
+      password: "Password123!",
+      rePassword: "Different123!",
     }),
   });
 
@@ -169,6 +169,71 @@ console.log("\nB. Registration validation");
     Boolean(mismatch.body.fieldErrors?.rePassword),
     "mismatched passwords return a rePassword error",
   );
+
+  const invalidPhones = [
+    "0101234567",
+    "010123456789",
+    "+201012345678",
+    "010 1234 5678",
+    "010-1234-5678",
+    "0101234567a",
+    " 01012345678 ",
+  ];
+
+  for (const phone of invalidPhones) {
+    const result = await request("/api/auth/register", {
+      method: "POST",
+      headers: jsonHeaders(),
+      body: JSON.stringify({
+        name: "FreshCart Test User",
+        email: `freshcart.phone.${Date.now()}@example.com`,
+        phone,
+        password: "StrongPass1!",
+        rePassword: "StrongPass1!",
+      }),
+    });
+
+    assert(
+      result.response.status === 400,
+      `an invalid registration phone is rejected (${JSON.stringify(phone)})`,
+    );
+    assert(
+      result.body.code === "validation_error" &&
+        Boolean(result.body.fieldErrors?.phone),
+      "the registration phone field is highlighted",
+    );
+  }
+
+  const weakPasswords = [
+    "password1!",
+    "PASSWORD1!",
+    "Password!!",
+    "Password1",
+  ];
+
+  for (const password of weakPasswords) {
+    const result = await request("/api/auth/register", {
+      method: "POST",
+      headers: jsonHeaders(),
+      body: JSON.stringify({
+        name: "FreshCart Test User",
+        email: `freshcart.password.${Date.now()}@example.com`,
+        phone: "01012345678",
+        password,
+        rePassword: password,
+      }),
+    });
+
+    assert(
+      result.response.status === 400,
+      `a weak registration password is rejected (${JSON.stringify(password)})`,
+    );
+    assert(
+      result.body.code === "validation_error" &&
+        Boolean(result.body.fieldErrors?.password),
+      "the registration password field is highlighted",
+    );
+  }
 }
 
 console.log("\nC. Registration success, cookies, and session restoration");
@@ -628,7 +693,7 @@ console.log("\nJ. Password recovery is generic and validated");
     headers: jsonHeaders(),
     body: JSON.stringify({
       email: account.email,
-      newPassword: "AnotherPass123",
+      newPassword: "AnotherPass123!",
     }),
   });
   const unknownReset = await request("/api/auth/reset-password", {
@@ -636,7 +701,7 @@ console.log("\nJ. Password recovery is generic and validated");
     headers: jsonHeaders(),
     body: JSON.stringify({
       email: unknownEmail,
-      newPassword: "AnotherPass123",
+      newPassword: "AnotherPass123!",
     }),
   });
 

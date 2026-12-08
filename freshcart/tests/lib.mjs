@@ -59,7 +59,7 @@ export function uniqueAccount() {
   return {
     name: "FreshCart Test User",
     email: `freshcart.test.${Date.now()}.${id}@example.com`,
-    password: `Fc${id.slice(0, 8)}9aA`,
+    password: `Fc${id.slice(0, 8)}9aA!`,
     phone: `010${String(Date.now()).slice(-8)}`,
   };
 }

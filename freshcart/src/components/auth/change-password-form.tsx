@@ -91,7 +91,7 @@ export function ChangePasswordForm() {
           id="password"
           label="New password"
           error={errors.password?.message}
-          hint="Use 8–72 characters."
+          hint="Use 8–72 characters with uppercase, lowercase, a number, and a special character."
         >
           <PasswordInput
             id="password"

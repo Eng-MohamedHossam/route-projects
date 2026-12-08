@@ -100,16 +100,21 @@ export function RegisterForm({ next }: RegisterFormProps) {
           />
         </FormField>
 
-        <FormField id="phone" label="Phone number" error={errors.phone?.message}>
+        <FormField
+          id="phone"
+          label="Phone number"
+          error={errors.phone?.message}
+          hint="Enter exactly 11 digits."
+        >
           <Input
             id="phone"
             type="tel"
             autoComplete="tel"
-            inputMode="tel"
-            placeholder="010 1234 5678"
+            inputMode="numeric"
+            placeholder="01012345678"
             className="h-11 rounded-xl px-3"
             aria-invalid={errors.phone ? true : undefined}
-            aria-describedby={errors.phone ? "phone-error" : undefined}
+            aria-describedby={errors.phone ? "phone-error" : "phone-hint"}
             {...register("phone")}
           />
         </FormField>
@@ -118,7 +123,7 @@ export function RegisterForm({ next }: RegisterFormProps) {
           id="password"
           label="Password"
           error={errors.password?.message}
-          hint="Use 8–72 characters."
+          hint="Use 8–72 characters with uppercase, lowercase, a number, and a special character."
         >
           <PasswordInput
             id="password"

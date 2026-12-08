@@ -301,6 +301,19 @@ try {
 
   runSync(process.execPath, [
     TSC_BIN,
+    path.join(ROOT, "src", "lib", "validation", "auth.ts"),
+    "--outDir",
+    TMP_DIR,
+    "--module",
+    "commonjs",
+    "--target",
+    "es2022",
+    "--skipLibCheck",
+    "--strict",
+  ]);
+
+  runSync(process.execPath, [
+    TSC_BIN,
     path.join(ROOT, "src", "lib", "orders", "checkout.ts"),
     path.join(ROOT, "src", "lib", "orders", "correlation-signature.ts"),
     path.join(ROOT, "src", "lib", "orders", "lock.ts"),
@@ -322,6 +335,7 @@ try {
   await runSuite("cart-summary.test.mjs");
   await runSuite("checkout-unit.test.mjs");
   await runSuite("address-unit.test.mjs");
+  await runSuite("auth-validation.test.mjs");
   await runSuite("checkout-confirmation-ui.test.mjs");
   await runSuite("checkout-lock.test.mjs");
   await runSuite("checkout-failures.test.mjs");
@@ -421,6 +435,7 @@ try {
         MOCK_URL: mockUrl,
       };
       await runSuite("checkout-confirmation.mjs", env);
+      await runSuite("checkout-marker-owner.mjs", env);
       await runSuite("order-detail.mjs", env);
       await runSuite("profile-password.mjs", env);
       await runSuite("address-book.mjs", env);

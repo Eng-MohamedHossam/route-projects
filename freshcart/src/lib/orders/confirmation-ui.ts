@@ -29,6 +29,46 @@ export function paymentStatusPanelMode(
   return "loading";
 }
 
+export interface CheckoutReentryState {
+  markerLoaded: boolean;
+  hasMarkerAttempts: boolean;
+  uncertainSession: boolean;
+  paymentMethod: "cash" | "card";
+  reentryConfirmed: boolean;
+}
+
+export interface CheckoutReentryView {
+  hasPreviousAttempt: boolean;
+  reentryWarning: boolean;
+  cardBlocked: boolean;
+}
+
+/**
+ * Card checkout stays blocked until the verified marker has loaded, and it
+ * requires an explicit acknowledgement before a new card attempt when an
+ * earlier attempt exists. A marker that failed ownership verification is
+ * passed as `hasMarkerAttempts: false`, so another account's stale marker does
+ * not warn or block a legitimate new checkout.
+ */
+export function checkoutReentryView(
+  state: CheckoutReentryState,
+): CheckoutReentryView {
+  const hasPreviousAttempt =
+    state.uncertainSession || state.hasMarkerAttempts;
+
+  return {
+    hasPreviousAttempt,
+    reentryWarning:
+      state.markerLoaded &&
+      state.paymentMethod === "card" &&
+      hasPreviousAttempt,
+    cardBlocked:
+      state.paymentMethod === "card" &&
+      (!state.markerLoaded ||
+        (hasPreviousAttempt && !state.reentryConfirmed)),
+  };
+}
+
 export interface DismissibleMarkerState<TMarker> {
   marker: TMarker | null;
   dismissed: boolean;

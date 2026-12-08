@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
@@ -38,17 +38,12 @@ import {
 import { useCart } from "@/lib/query/cart";
 import { queryKeys } from "@/lib/query/keys";
 import { useAddresses } from "@/lib/query/addresses";
+import { useVerifiedCheckoutMarker } from "@/lib/query/checkout-marker";
 import {
   useCreateCashOrder,
   useCreateCheckoutSession,
 } from "@/lib/query/orders";
-import {
-  type CheckoutMarker,
-} from "@/lib/orders/checkout";
-import {
-  readCheckoutMarker,
-  writeCheckoutMarker,
-} from "@/lib/orders/checkout-marker";
+import { checkoutReentryView } from "@/lib/orders/confirmation-ui";
 import {
   checkoutAddressFormSchema,
   type CheckoutAddressFormValues,
@@ -144,8 +139,7 @@ export function CheckoutView() {
   const [problem, setProblem] = useState<CheckoutProblem | null>(null);
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
   const [redirecting, setRedirecting] = useState(false);
-  const [marker, setMarker] = useState<CheckoutMarker | null>(null);
-  const [markerLoaded, setMarkerLoaded] = useState(false);
+  const { marker, markerLoaded, adopt } = useVerifiedCheckoutMarker();
   const [reentryConfirmed, setReentryConfirmed] = useState(false);
   const [uncertainSession, setUncertainSession] = useState(false);
   const submittingRef = useRef(false);
@@ -166,15 +160,6 @@ export function CheckoutView() {
     },
   });
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setMarker(readCheckoutMarker());
-      setMarkerLoaded(true);
-    }, 0);
-
-    return () => clearTimeout(timer);
-  }, []);
-
   const cart = cartQuery.data?.data;
   const products = cart?.products ?? [];
   const units = cartItemCount(cart);
@@ -190,13 +175,17 @@ export function CheckoutView() {
   // Card checkout stays blocked until the signed marker has loaded and, if a
   // previous attempt is recorded, the shopper explicitly acknowledges it. This
   // prevents an accidental second payable Stripe session after a redirect.
-  const hasPreviousAttempt =
-    uncertainSession || (marker?.attempts.length ?? 0) > 0;
-  const reentryWarning =
-    markerLoaded && paymentMethod === "card" && hasPreviousAttempt;
-  const cardBlocked =
-    paymentMethod === "card" &&
-    (!markerLoaded || (hasPreviousAttempt && !reentryConfirmed));
+  const {
+    hasPreviousAttempt,
+    reentryWarning,
+    cardBlocked,
+  } = checkoutReentryView({
+    markerLoaded,
+    hasMarkerAttempts: (marker?.attempts.length ?? 0) > 0,
+    uncertainSession,
+    paymentMethod,
+    reentryConfirmed,
+  });
 
   const busy =
     cashOrder.isPending ||
@@ -238,8 +227,7 @@ export function CheckoutView() {
       }
 
       const result = await sessionMutation.mutateAsync(values);
-      writeCheckoutMarker(result.marker);
-      setMarker(result.marker);
+      adopt(result.marker);
 
       setRedirecting(true);
       try {

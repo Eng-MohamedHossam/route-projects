@@ -448,6 +448,26 @@ console.log("\nH. Password boundaries and confirmation are validated");
       field: "password",
     },
     {
+      password: "lowercase1!",
+      rePassword: "lowercase1!",
+      field: "password",
+    },
+    {
+      password: "UPPERCASE1!",
+      rePassword: "UPPERCASE1!",
+      field: "password",
+    },
+    {
+      password: "Uppercase!",
+      rePassword: "Uppercase!",
+      field: "password",
+    },
+    {
+      password: "Uppercase1",
+      rePassword: "Uppercase1",
+      field: "password",
+    },
+    {
       password: `${newPassword}Z`,
       rePassword: `${newPassword}W`,
       field: "rePassword",

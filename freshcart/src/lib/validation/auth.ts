@@ -8,12 +8,25 @@ const password = z
   .string()
   // These boundaries are the agreed contract for every password-changing flow.
   .min(8, "Use at least 8 characters.")
-  .max(72, "Use 72 characters or fewer.");
+  .max(72, "Use 72 characters or fewer.")
+  .regex(/[A-Z]/, "Include at least one uppercase letter.")
+  .regex(/[a-z]/, "Include at least one lowercase letter.")
+  .regex(/[0-9]/, "Include at least one number.")
+  // Whitespace alone is not a special character.
+  .regex(/[^A-Za-z0-9\s]/, "Include at least one special character.");
 
+// Profile numbers may retain an international/formatting variant saved before
+// registration became strict, so this stays permissive for profile updates.
 const phone = z
   .string()
   .trim()
   .regex(/^\+?[0-9][0-9\s-]{7,18}$/, "Enter a valid phone number.");
+
+// Registration accepts exactly the eleven digits the signup contract requires.
+// Deliberately no trim: spaces are rejected rather than silently normalised.
+const registrationPhone = z
+  .string()
+  .regex(/^\d{11}$/, "Enter an 11-digit phone number.");
 
 // Profile fields are optional so a user can update just one of them. An empty
 // string means "leave unchanged" (there is deliberately no clear-field action),
@@ -36,7 +49,7 @@ export const registerSchema = z
     email,
     password,
     rePassword: z.string(),
-    phone,
+    phone: registrationPhone,
   })
   .refine((values) => values.password === values.rePassword, {
     path: ["rePassword"],

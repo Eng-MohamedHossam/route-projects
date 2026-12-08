@@ -22,14 +22,9 @@ import { formatPrice } from "@/lib/format";
 import {
   CHECKOUT_CONFIRMATION_POLL_MAX_MS,
   type CheckoutEvaluationReason,
-  type CheckoutMarker,
 } from "@/lib/orders/checkout";
-import { readCheckoutMarker } from "@/lib/orders/checkout-marker";
-import {
-  dismissPaymentStatus,
-  paymentStatusPanelMode,
-  type DismissibleMarkerState,
-} from "@/lib/orders/confirmation-ui";
+import { paymentStatusPanelMode } from "@/lib/orders/confirmation-ui";
+import { useVerifiedCheckoutMarker } from "@/lib/query/checkout-marker";
 import {
   buildOrderPricing,
   deliveryStatusLabel,
@@ -487,31 +482,29 @@ export function OrdersView() {
   const ordersQuery = useOrders();
   useSessionExpiryRedirect(ordersQuery.error);
 
-  const [paymentStatus, setPaymentStatus] = useState<
-    DismissibleMarkerState<CheckoutMarker>
-  >({ marker: null, dismissed: false });
-  const [markerLoaded, setMarkerLoaded] = useState(false);
+  const { marker: verifiedMarker, markerLoaded } = useVerifiedCheckoutMarker();
+  // Dismissal is tied to the marker's signature: revalidating the same marker
+  // keeps the panel hidden, while a genuinely different marker starts fresh.
+  const [dismissedSignature, setDismissedSignature] = useState<string | null>(
+    null,
+  );
+  const dismissed = Boolean(
+    verifiedMarker && dismissedSignature === verifiedMarker.signature,
+  );
   const [pollElapsed, setPollElapsed] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const pollStartedAt = useRef(0);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setPaymentStatus({
-        marker: readCheckoutMarker(),
-        dismissed: false,
-      });
+    if (markerLoaded && pollStartedAt.current === 0) {
       pollStartedAt.current = performance.now();
-      setMarkerLoaded(true);
-    }, 0);
-
-    return () => clearTimeout(timer);
-  }, []);
+    }
+  }, [markerLoaded]);
 
   // The marker is only an input here. The BFF verifies its signature and
   // evaluates the order list; the browser never decides that a payment is
   // confirmed.
-  const confirmationQuery = useCheckoutConfirmation(paymentStatus.marker);
+  const confirmationQuery = useCheckoutConfirmation(verifiedMarker);
   const evaluation = confirmationQuery.data?.evaluation ?? null;
   const matchedOrder = confirmationQuery.data?.matchedOrder ?? null;
   const candidates = confirmationQuery.data?.candidates ?? [];
@@ -527,7 +520,7 @@ export function OrdersView() {
     pollElapsed < CHECKOUT_CONFIRMATION_POLL_MAX_MS;
   const panelMode = paymentStatusPanelMode({
     markerLoaded,
-    dismissed: paymentStatus.dismissed,
+    dismissed,
     hasEvaluation: evaluation !== null,
     isError: confirmationQuery.isError,
   });
@@ -570,7 +563,7 @@ export function OrdersView() {
 
     setRefreshing(true);
     const requests: Promise<unknown>[] = [refetchOrders()];
-    if (paymentStatus.marker) requests.push(refetchConfirmation());
+    if (verifiedMarker) requests.push(refetchConfirmation());
 
     void Promise.allSettled(requests).finally(() => setRefreshing(false));
   }
@@ -578,7 +571,7 @@ export function OrdersView() {
   function dismiss() {
     // Presentation-only: the marker stays so the previous-attempt warning and
     // later confirmation checks continue to work after navigation or reload.
-    setPaymentStatus((current) => dismissPaymentStatus(current));
+    if (verifiedMarker) setDismissedSignature(verifiedMarker.signature);
   }
 
   if (ordersQuery.isLoading) return <OrdersSkeleton />;
@@ -625,7 +618,7 @@ export function OrdersView() {
         />
       ) : null}
 
-      {markerLoaded && !paymentStatus.marker && !paymentStatus.dismissed &&
+      {markerLoaded && !verifiedMarker && !dismissed &&
       panelMode !== "error" ? (
         <div className="flex items-start gap-3 rounded-3xl border border-border/70 bg-secondary/30 p-4 text-sm text-forest/75">
           <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0" />

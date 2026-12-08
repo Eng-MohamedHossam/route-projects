@@ -255,7 +255,7 @@ export function ResetPasswordForm({ initialEmail = "" }: ResetPasswordFormProps)
             id="newPassword"
             label="New password"
             error={passwordForm.formState.errors.newPassword?.message}
-            hint="Use 8–72 characters."
+            hint="Use 8–72 characters with uppercase, lowercase, a number, and a special character."
           >
             <PasswordInput
               id="newPassword"

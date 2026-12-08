@@ -356,6 +356,17 @@ export interface CheckoutSessionBffResponse {
   marker: CheckoutMarker;
 }
 
+/** Server-verified ownership of the tab-scoped checkout marker. */
+export type CheckoutMarkerStatus =
+  | "none"
+  | "valid"
+  | "invalid"
+  | "unavailable";
+
+export interface CheckoutMarkerStatusBffResponse {
+  status: CheckoutMarkerStatus;
+}
+
 export interface CashCheckoutBffResponse {
   order: Order;
 }

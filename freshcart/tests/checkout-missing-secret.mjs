@@ -121,4 +121,45 @@ console.log("\nC. No paid order fails closed to verification_unavailable");
   );
 }
 
+console.log("\nD. Marker ownership fails closed when the secret is missing");
+{
+  const account = await registerAccount(uniqueAccount());
+  const forged = {
+    version: 2,
+    createdAt: Date.now(),
+    sequence: 1,
+    attempts: [
+      {
+        startedAt: new Date(Date.now() - 60_000).toISOString(),
+        clock: "upstream",
+        fingerprint: `${"a".repeat(24)}:1`,
+        itemCount: 1,
+        subtotal: 149,
+        issuedAt: Date.now() - 60_000,
+      },
+    ],
+    signature: "0".repeat(64),
+  };
+
+  const result = await request("/api/checkout/marker", {
+    method: "POST",
+    headers: authHeaders(account.cookies),
+    body: JSON.stringify({ marker: forged }),
+  });
+
+  assert(result.response.status === 200, "the ownership route still answers");
+  assert(
+    /no-store/i.test(result.response.headers.get("cache-control") ?? ""),
+    "the ownership route remains no-store",
+  );
+  assert(
+    result.body.status === "unavailable",
+    "a missing secret reports unavailable, never valid",
+  );
+  assert(
+    !JSON.stringify(result.body).includes(forged.signature),
+    "the signature is never echoed when verification is unavailable",
+  );
+}
+
 console.log("\nAll missing-secret confirmation tests passed.");

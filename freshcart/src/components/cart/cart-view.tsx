@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   CircleAlert,
@@ -30,8 +30,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cartItemCount, cartLineTotal } from "@/lib/cart/summary";
 import { formatPrice } from "@/lib/format";
-import { readCheckoutMarker } from "@/lib/orders/checkout-marker";
 import { useSessionExpiryRedirect, useActionErrorHandler } from "@/lib/query/action-errors";
+import { useVerifiedCheckoutMarker } from "@/lib/query/checkout-marker";
 import {
   useCart,
   useClearCart,
@@ -285,18 +285,10 @@ export function CartView() {
   const clearCart = useClearCart();
   const onError = useActionErrorHandler();
   const [clearOpen, setClearOpen] = useState(false);
-  const [showPaymentNotice, setShowPaymentNotice] = useState(false);
+  const { marker, markerLoaded } = useVerifiedCheckoutMarker();
+  const showPaymentNotice = markerLoaded && Boolean(marker?.attempts.length);
 
   useSessionExpiryRedirect(cartQuery.error);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const marker = readCheckoutMarker();
-      setShowPaymentNotice(Boolean(marker?.attempts.length));
-    }, 0);
-
-    return () => clearTimeout(timer);
-  }, []);
 
   const cart = cartQuery.data?.data;
   const products = cart?.products ?? [];

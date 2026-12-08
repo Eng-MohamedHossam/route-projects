@@ -13,6 +13,7 @@ import type {
   CartItem,
   CheckoutConfirmationBffResponse,
   CheckoutConfirmationEvaluation,
+  CheckoutMarkerStatus,
   CheckoutSessionBffResponse,
   Order,
 } from "@/types/api";
@@ -73,6 +74,39 @@ export function requireCorrelationSecret(): string {
   }
 
   return result.secret;
+}
+
+/**
+ * Answers whether a client-supplied marker was issued for the authenticated
+ * session. The result only decides whether to show a previous-attempt warning;
+ * it never authorizes a payment and never changes the marker. A missing secret
+ * is reported separately so the browser can fail safe without exposing why.
+ */
+export function verifySessionCheckoutMarker(
+  userId: string,
+  marker: unknown,
+  now: number = Date.now(),
+): CheckoutMarkerStatus {
+  if (marker === undefined) return "none";
+
+  const secret = resolveCorrelationSecret(
+    env.NODE_ENV,
+    env.CHECKOUT_CORRELATION_SECRET,
+  );
+
+  if (!secret.ok) return "unavailable";
+
+  const verification = verifyCheckoutMarker(
+    marker,
+    userId,
+    secret.secret,
+    now,
+  );
+
+  if (verification.ok) return "valid";
+  return verification.reason === "verification_unavailable"
+    ? "unavailable"
+    : "invalid";
 }
 
 function cartChangedError(): ApiError {
