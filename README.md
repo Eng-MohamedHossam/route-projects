@@ -94,5 +94,3 @@ I'm a Software Engineering student focused on front-end development. I use this 
 - **LinkedIn:** [moh-hossam](https://linkedin.com/in/moh-hossam)
 
 ---
-
-This repository is continuously updated as I build and improve projects throughout my front-end development journey.
