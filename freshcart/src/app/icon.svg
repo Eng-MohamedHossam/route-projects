@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="FreshCart">
+  <rect width="64" height="64" rx="14" fill="#123d2e"/>
+  <path d="M23 30v-6a9 9 0 0 1 18 0v6" fill="none" stroke="#f7f3e8" stroke-width="3" stroke-linecap="round"/>
+  <path d="M19 28h26l3.5 23h-33z" fill="#f7f3e8" stroke="#f7f3e8" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M32 31.5c7 3.8 7 12.2 0 16-7-3.8-7-12.2 0-16Z" fill="#123d2e" transform="rotate(-28 32 39.5)"/>
+</svg>
